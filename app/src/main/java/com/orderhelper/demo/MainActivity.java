@@ -21,15 +21,51 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){super.onCreate(b); recognizer=TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
   tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS && tts!=null) voiceReady=tts.setLanguage(Locale.SIMPLIFIED_CHINESE)>=0;});
   ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(20),dp(48),dp(20),dp(32)); scroll.addView(root); setContentView(scroll);
-  title("订单筛选助手 · 0.1"); label("手动输入或导入订单截图。识别结果需人工核对，不会替你抢单或修改定位。");
+  title("订单筛选助手 · 0.2"); label("自动模式识别选定司机端弹窗并点击符合条件的抢单按钮。也可手动导入截图。");
   button("选择订单截图（OCR）",v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,10);});
   raw=label("尚未导入截图"); fare=field("订单金额（元）", "");pickup=field("接驾距离（公里）", "");trip=field("订单车程（公里）", "");
   title("筛选条件"); android.content.SharedPreferences p=getPreferences(0);
   minFare=field("最低金额（元）",p.getString("minFare","30"));minRate=field("最低每公里价格（元）",p.getString("minRate","1.5"));maxPickup=field("最大接驾距离（公里）",p.getString("maxPickup","3"));minTrip=field("最短车程（公里）",p.getString("minTrip","10"));maxTrip=field("最长车程（公里）",p.getString("maxTrip","100"));
   speak=new Switch(this);speak.setText("合格时语音提醒");speak.setChecked(p.getBoolean("voice",true));root.addView(speak);
+  button("保存条件并开启自动抢单", v -> chooseDriver());
+  button("停止自动抢单", v -> {
+      p.edit().putBoolean("auto", false).apply();
+      result.setText("自动抢单已停止");
+  });
   button("核对数据并筛选",v->evaluate());result=label(last);result.setTextSize(18);
   button("开启结果悬浮窗",v->showOverlay());button("关闭悬浮窗",v->closeOverlay());
   label("单价 = 订单金额 ÷ 订单车程，不含接驾里程。悬浮窗仅显示上次筛选结果，应用进程退出时关闭。"); receive(getIntent());
+ }
+ void chooseDriver() {
+     try {
+         Rules.evaluate(1, 0, 1, n(minFare), n(minRate), n(maxPickup), n(minTrip), n(maxTrip));
+     } catch (IllegalArgumentException e) {
+         result.setText("请检查筛选条件");
+         return;
+     }
+     Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+     java.util.TreeMap<String,String> choices = new java.util.TreeMap<>();
+     for (android.content.pm.ResolveInfo info : getPackageManager().queryIntentActivities(launcher, 0)) {
+         String name = info.loadLabel(getPackageManager()).toString();
+         if (name.contains("司机") || name.contains("车主") || name.contains("即时") || name.contains("及时")) {
+             String pkg = info.activityInfo.packageName;
+             choices.put(name + "\n" + pkg, pkg);
+         }
+     }
+     if (choices.isEmpty()) {
+         result.setText("手机上未找到司机端，请先安装即时司机极速版。");
+         return;
+     }
+     String[] names = choices.keySet().toArray(new String[0]);
+     new android.app.AlertDialog.Builder(this).setTitle("选择即时司机极速版")
+         .setItems(names, (dialog, index) -> {
+             getPreferences(0).edit().putString("minFare",s(minFare)).putString("minRate",s(minRate))
+                 .putString("maxPickup",s(maxPickup)).putString("minTrip",s(minTrip))
+                 .putString("maxTrip",s(maxTrip)).putString("driverPackage",choices.get(names[index]))
+                 .putBoolean("auto",true).apply();
+             result.setText("已保存，请开启“订单助手自动筛选”，然后打开司机端等待弹单。");
+             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+         }).show();
  }
  void title(String s){TextView t=label(s);t.setTextSize(23);t.setTextColor(Color.rgb(20,65,90));}
  TextView label(String s){TextView t=new TextView(this);t.setText(s);t.setTextSize(15);t.setPadding(0,dp(7),0,dp(7));root.addView(t);return t;}
