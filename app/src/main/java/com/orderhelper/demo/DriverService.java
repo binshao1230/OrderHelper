@@ -19,15 +19,16 @@ public class DriverService extends AccessibilityService {
     }
 
     private boolean collect(AccessibilityNodeInfo node, StringBuilder labels,
-                            List<AccessibilityNodeInfo> buttons, int depth) {
+                            List<AccessibilityNodeInfo> accepts, List<AccessibilityNodeInfo> declines, int depth) {
         if (depth > 40 || labels.length() > 24000) return false;
         if (!node.isVisibleToUser()) return true;
         String label = text(node);
         labels.append(label).append('\n');
-        if (ACCEPT.matcher(label.replace(" ", "")).matches()) buttons.add(node);
+        if (ACCEPT.matcher(label.replace(" ", "")).matches()) accepts.add(node);
+        if ("不抢".equals(label)) declines.add(node);
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo child = node.getChild(i);
-            if (child != null && !collect(child, labels, buttons, depth + 1)) return false;
+            if (child != null && !collect(child, labels, accepts, declines, depth + 1)) return false;
         }
         return true;
     }
@@ -40,23 +41,27 @@ public class DriverService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || !pkg.contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) return;
         StringBuilder labels = new StringBuilder();
-        List<AccessibilityNodeInfo> buttons = new ArrayList<>();
-        if (!collect(root, labels, buttons, 0)) return;
-        if (buttons.isEmpty()) { clickedCard = null; return; }
-        if (buttons.size() != 1) return;
+        List<AccessibilityNodeInfo> accepts = new ArrayList<>();
+        List<AccessibilityNodeInfo> declines = new ArrayList<>();
+        if (!collect(root, labels, accepts, declines, 0)) return;
+        if (accepts.isEmpty() && declines.isEmpty()) { clickedCard = null; return; }
+        if (accepts.size() != 1) return;
         String card = labels.toString();
         double[] values = DriverCard.parse(card);
         if (values == null || values[2] <= 0) return;
-        if (!Rules.evaluate(values[0], values[1], values[2],
+        boolean qualifies = Rules.evaluate(values[0], values[1], values[2],
                 Double.parseDouble(prefs.getString("minFare", "30")),
                 Double.parseDouble(prefs.getString("minRate", "1.5")),
                 Double.parseDouble(prefs.getString("maxPickup", "3")),
                 Double.parseDouble(prefs.getString("minTrip", "10")),
-                Double.parseDouble(prefs.getString("maxTrip", "100"))).isEmpty()) return;
+                Double.parseDouble(prefs.getString("maxTrip", "100"))).isEmpty();
+        if (!qualifies && declines.size() != 1) return;
         String signature = java.util.Arrays.toString(values);
         if (signature.equals(clickedCard)) return;
-        AccessibilityNodeInfo target = buttons.get(0);
-        if (!target.refresh() || !ACCEPT.matcher(text(target).replace(" ", "")).matches()) return;
+        AccessibilityNodeInfo target = qualifies ? accepts.get(0) : declines.get(0);
+        if (!target.refresh()) return;
+        String liveLabel = text(target);
+        if (qualifies ? !ACCEPT.matcher(liveLabel.replace(" ", "")).matches() : !"不抢".equals(liveLabel)) return;
         if (!target.isClickable()) {
             target = target.getParent();
             if (target == null || target.getChildCount() != 1) return;
