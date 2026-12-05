@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){super.onCreate(b); recognizer=TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
   tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS && tts!=null) voiceReady=tts.setLanguage(Locale.SIMPLIFIED_CHINESE)>=0;});
   ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(20),dp(48),dp(20),dp(32)); scroll.addView(root); setContentView(scroll);
-  title("订单筛选助手 · 0.2"); label("自动模式识别选定司机端弹窗并点击符合条件的抢单按钮。也可手动导入截图。");
+  title("订单筛选助手 · 0.2.1"); label("自动模式识别选定司机端弹窗并点击符合条件的抢单按钮。也可手动导入截图。");
   button("选择订单截图（OCR）",v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,10);});
   raw=label("尚未导入截图"); fare=field("订单金额（元）", "");pickup=field("接驾距离（公里）", "");trip=field("订单车程（公里）", "");
   title("筛选条件"); android.content.SharedPreferences p=getPreferences(0);
