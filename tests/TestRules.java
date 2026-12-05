@@ -1,0 +1,2 @@
+import com.orderhelper.demo.Rules;
+public class TestRules {public static void main(String[] args){double[][] cases={{45,2,25,0},{30,3,20,0},{60,4,30,1},{30,1,30,1},{29,1,10,1},{150,3,100,0},{152,1,101,1},{50,1,9,1}};for(double[] c:cases){if(Rules.evaluate(c[0],c[1],c[2],30,1.5,3,10,100).size()!=c[3])throw new AssertionError(java.util.Arrays.toString(c));}try{Rules.evaluate(40,1,0,30,1.5,3,10,100);throw new AssertionError();}catch(IllegalArgumentException expected){}System.out.println("9 tests passed");}}
