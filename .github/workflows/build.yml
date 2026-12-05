@@ -18,6 +18,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Verify order rules and driver card parsing
+        run: |
+          mkdir -p /tmp/order-tests
+          javac -d /tmp/order-tests app/src/main/java/com/orderhelper/demo/{DriverCard,Rules}.java tests/*.java
+          java -cp /tmp/order-tests TestRules
+          java -cp /tmp/order-tests TestDriverCard
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
@@ -27,5 +33,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk OrderHelper-v0.1-debug.apk
-          gh release create "test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" OrderHelper-v0.1-debug.apk --target "$GITHUB_SHA" --title "OrderHelper v0.1 test APK" --notes "Debug build for testing."
+          cp app/build/outputs/apk/debug/app-debug.apk OrderHelper-v0.2-debug.apk
+          gh release create "test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" OrderHelper-v0.2-debug.apk --target "$GITHUB_SHA" --title "OrderHelper v0.2 test APK" --notes "Debug build for testing."
